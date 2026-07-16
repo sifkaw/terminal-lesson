@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Terminal Simulator — /model opus</title>
+<title>Opus 4.8 &amp; Workflows — Lesson</title>
 <style>
   :root {
     --bg: #0d0d0d;
+    --panel: #161616;
     --term-bg: #000000;
     --green: #2ec27e;
     --prompt: #2ec27e;
@@ -16,6 +17,7 @@
     --green-dot: #27c93f;
     --text: #d4d4d4;
     --muted: #8a8a8a;
+    --border: #262626;
   }
 
   * { box-sizing: border-box; }
@@ -24,32 +26,113 @@
     margin: 0;
     padding: 0;
     background: var(--bg);
+    color: var(--text);
     font-family: "SF Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
     font-size: 14px;
+    line-height: 1.5;
   }
 
-  .terminal-wrapper {
+  .app {
     width: 100%;
-    max-width: 900px;
-    margin: 24px auto;
-    padding: 0 12px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 16px 24px;
+  }
+
+  /* Top progress bar */
+  .progress-wrap {
+    width: 100%;
+    height: 4px;
+    background: #1f1f1f;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--orange);
+    transition: width 0.4s ease;
+  }
+
+  .top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+  }
+  .section-label {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.5px;
+  }
+
+  .nav-crumb {
+    margin-top: 18px;
+    color: var(--text);
+    font-size: 15px;
+  }
+  .nav-crumb .sub {
+    color: var(--muted);
+  }
+
+  .task-title {
+    margin-top: 16px;
+    font-size: 17px;
+    font-weight: 600;
+    color: #f0f0f0;
+    max-width: 760px;
+  }
+
+  .hint-box {
+    margin-top: 14px;
+    background: rgba(232, 163, 61, 0.10);
+    border: 1px solid rgba(232, 163, 61, 0.35);
+    border-left: 3px solid var(--orange);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--orange);
+    max-width: 760px;
+  }
+
+  .chips {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chip {
+    background: #1c1c1c;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .chip:hover {
+    border-color: var(--orange);
+    background: #242424;
+  }
+
+  /* Layout: two columns */
+  .layout {
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 16px;
+    align-items: start;
   }
 
   .terminal {
-    width: 100%;
-    height: 400px;
+    height: 420px;
     background: var(--term-bg);
     border-radius: 10px;
     overflow: hidden;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
     display: flex;
     flex-direction: column;
-    border: 1px solid #1a1a1a;
-  }
-
-  .terminal.completed {
-    border: 1px solid var(--green);
-    box-shadow: 0 0 0 1px var(--green), 0 10px 40px rgba(46, 194, 126, 0.25);
+    border: 1px solid var(--border);
   }
 
   .terminal-header {
@@ -61,7 +144,6 @@
     gap: 8px;
     border-bottom: 1px solid #000;
   }
-
   .dot {
     width: 12px;
     height: 12px;
@@ -84,27 +166,22 @@
     overflow-y: auto;
     padding: 12px;
     color: var(--text);
-    line-height: 1.5;
     cursor: text;
   }
-
   .terminal-body::-webkit-scrollbar { width: 8px; }
   .terminal-body::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
 
   .line { white-space: pre-wrap; word-break: break-word; }
-
   .prompt-line {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-
   .prompt {
     color: var(--prompt);
     flex-shrink: 0;
     user-select: none;
   }
-
   .input-line {
     flex: 1;
     border: 1px solid var(--orange);
@@ -117,11 +194,6 @@
     outline: none;
     caret-color: var(--green);
   }
-
-  .terminal.completed .input-line {
-    border-color: var(--green);
-  }
-
   .cmd-echo { color: var(--text); }
   .success { color: var(--green); }
   .error { color: var(--red); }
@@ -133,19 +205,103 @@
     margin-top: 6px;
   }
 
-  .hidden { display: none; }
+  /* Files panel */
+  .files-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .files-header {
+    background: #1c1c1c;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--muted);
+    border-bottom: 1px solid #000;
+    letter-spacing: 0.5px;
+  }
+  .files-body {
+    padding: 14px 12px;
+    min-height: 120px;
+  }
+  .files-empty {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .controls {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    background: #1c1c1c;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .btn:hover { border-color: var(--orange); }
+
+  @media (max-width: 720px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+    .files-panel { order: 2; }
+  }
 </style>
 </head>
 <body>
-  <div class="terminal-wrapper">
-    <div class="terminal" id="terminal">
-      <div class="terminal-header">
-        <span class="dot red"></span>
-        <span class="dot yellow"></span>
-        <span class="dot green"></span>
-        <span class="terminal-title">user@terminal — bash</span>
+  <div class="app">
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="top-row">
+      <div class="section-label" id="sectionLabel">Section 3 of 10</div>
+    </div>
+
+    <div class="nav-crumb">
+      Opus 4.8 &amp; Workflows <span class="sub">/ Command a Fleet of Agents</span>
+    </div>
+
+    <div class="task-title">
+      Put Opus 4.8 behind the wheel. Type the model command to switch — this is a
+      simulated Claude Code prompt, so go ahead and run it.
+    </div>
+
+    <div class="hint-box" id="hintBox">Type /model opus to select Opus 4.8.</div>
+
+    <div class="chips">
+      <span class="chip" data-cmd="/model">/model</span>
+      <span class="chip" data-cmd="/fast">/fast</span>
+      <span class="chip" data-cmd="/workflows">/workflows</span>
+    </div>
+
+    <div class="layout">
+      <div class="terminal" id="terminal">
+        <div class="terminal-header">
+          <span class="dot red"></span>
+          <span class="dot yellow"></span>
+          <span class="dot green"></span>
+          <span class="terminal-title">terminal</span>
+        </div>
+        <div class="terminal-body" id="output"></div>
       </div>
-      <div class="terminal-body" id="output"></div>
+
+      <div class="files-panel">
+        <div class="files-header">FILES</div>
+        <div class="files-body">
+          <div class="files-empty">Empty folder</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="resetBtn">Reset lesson</button>
     </div>
   </div>
 
@@ -155,19 +311,71 @@
 
   var output = document.getElementById("output");
   var terminal = document.getElementById("terminal");
+  var progressBar = document.getElementById("progressBar");
+  var hintBox = document.getElementById("hintBox");
+  var resetBtn = document.getElementById("resetBtn");
+  var sectionLabel = document.getElementById("sectionLabel");
 
   var PROMPT = "user@terminal:~$";
-  var history = [];
-  var historyIndex = -1;
-  var completed = false;
+  var STORAGE_KEY = "opus-workflows-lesson-state";
 
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+  var LESSON_TOTAL = 3;
+
+  var state = {
+    done: { model: false, fast: false, workflows: false },
+    completed: false,
+    step: 1,
+    history: [],
+    historyIndex: -1
+  };
+
+  var currentInput = null;
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* ignore */ }
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        state = parsed;
+        if (!state.history) state.history = [];
+        if (typeof state.historyIndex !== "number") state.historyIndex = state.history.length;
+        if (!state.done) state.done = { model: false, fast: false, workflows: false };
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function progressPercent() {
+    var count = 0;
+    if (state.done.model) count++;
+    if (state.done.fast) count++;
+    if (state.done.workflows) count++;
+    if (state.completed) count = LESSON_TOTAL;
+    return Math.round((count / LESSON_TOTAL) * 100);
+  }
+
+  function updateProgress() {
+    progressBar.style.width = progressPercent() + "%";
+  }
+
+  function updateHint() {
+    if (state.completed) {
+      hintBox.textContent = "Lesson completed! You switched models, enabled fast mode and opened workflows.";
+      return;
+    }
+    if (!state.done.model) {
+      hintBox.textContent = "Type /model opus to select Opus 4.8.";
+    } else if (!state.done.fast) {
+      hintBox.textContent = "Now enable fast mode. Type /fast.";
+    } else if (!state.done.workflows) {
+      hintBox.textContent = "Open workflows. Type /workflows.";
+    }
   }
 
   function appendLine(text, className) {
@@ -209,10 +417,25 @@
     return createInputLine();
   }
 
-  var currentInput = null;
+  function matchCommand(cmd) {
+    var map = {
+      "model": "model",
+      "model opus": "model opus",
+      "fast": "fast",
+      "workflows": "workflows",
+      "help": "help",
+      "clear": "clear"
+    };
+    if (map[cmd]) return map[cmd];
+    if (cmd.indexOf("/model") === 0) return "model";
+    if (cmd.indexOf("/fast") === 0) return "fast";
+    if (cmd.indexOf("/workflows") === 0) return "workflows";
+    return null;
+  }
 
   function handleCommand(raw, inputEl) {
     var cmd = raw.trim();
+    var normalized = cmd.toLowerCase();
 
     var echo = document.createElement("div");
     echo.className = "line cmd-echo";
@@ -224,59 +447,95 @@
     output.replaceChild(echo, inputEl.parentNode);
 
     if (cmd.length > 0) {
-      history.push(cmd);
+      state.history.push(cmd);
     }
-    historyIndex = history.length;
+    state.historyIndex = state.history.length;
 
-    if (cmd === "/model opus") {
-      appendLine("✓ Now using Opus 4.8 (claude-opus-4-8) — the most capable model.", "success");
-      finishLesson();
+    var kind = matchCommand(normalized);
+
+    if (kind === "clear") {
+      output.innerHTML = "";
+      currentInput = showNewPrompt();
       return;
     }
 
-    switch (cmd) {
-      case "help":
-        appendLine("Доступные команды:", "muted");
-        appendLine("  /model opus   — переключить модель на Opus 4.8", "info");
-        appendLine("  /fast         — включить Fast mode", "info");
-        appendLine("  /workflows    — открыть Workflows", "info");
-        appendLine("  clear         — очистить историю терминала", "info");
-        appendLine("  help          — показать этот список", "info");
-        break;
-      case "clear":
-        output.innerHTML = "";
-        break;
-      case "/fast":
-        appendLine("⚡ Fast mode enabled — responses are now optimized for speed.", "info");
-        break;
-      case "/workflows":
-        appendLine("🔧 Workflows opened. Manage and run your automated workflows here.", "info");
-        break;
-      case "":
-        break;
-      default:
-        appendLine("Command not found. Try: /model opus", "error");
+    if (kind === "help") {
+      appendLine("Available commands:", "muted");
+      appendLine("  /model        — list available models", "info");
+      appendLine("  /model opus   — select Opus 4.8", "info");
+      appendLine("  /fast         — enable Fast mode", "info");
+      appendLine("  /workflows    — open Workflows", "info");
+      appendLine("  clear         — clear the terminal", "info");
+      appendLine("  help          — show this list", "info");
+      currentInput = showNewPrompt();
+      return;
     }
 
-    if (!completed) {
+    if (kind === "model") {
+      appendLine("Available models:", "muted");
+      appendLine("- opus", "info");
+      appendLine("- sonnet", "info");
+      appendLine("- haiku", "info");
       currentInput = showNewPrompt();
+      return;
     }
+
+    if (kind === "model opus") {
+      appendLine("✓ Now using Opus 4.8 (claude-opus-4-8) — the most capable model.", "success");
+      if (!state.done.model) {
+        state.done.model = true;
+        state.step = Math.max(state.step, 2);
+      }
+      afterStep();
+      currentInput = showNewPrompt();
+      return;
+    }
+
+    if (kind === "fast") {
+      appendLine("⚡ Fast mode ON — same Opus model, faster output. (research preview)", "info");
+      if (!state.done.fast) {
+        state.done.fast = true;
+        state.step = Math.max(state.step, 3);
+      }
+      afterStep();
+      currentInput = showNewPrompt();
+      return;
+    }
+
+    if (kind === "workflows") {
+      appendLine("✓ Workflows opened.", "success");
+      appendLine("You can now coordinate multiple agents in parallel.", "info");
+      if (!state.done.workflows) {
+        state.done.workflows = true;
+      }
+      if (!state.completed) {
+        state.completed = true;
+        state.step = LESSON_TOTAL + 1;
+      }
+      afterStep();
+      appendLine("Lesson completed!", "done-msg");
+      currentInput = showNewPrompt();
+      notifyCompleted();
+      return;
+    }
+
+    appendLine("Command not found. Type help to see available commands.", "error");
+    currentInput = showNewPrompt();
   }
 
-  function finishLesson() {
-    completed = true;
-    var msg = appendLine("Задание выполнено!", "done-msg");
-    terminal.classList.add("completed");
+  function afterStep() {
+    updateHint();
+    updateProgress();
+    saveState();
+  }
 
-    if (typeof completeLessonStep === "function") {
-      completeLessonStep();
-    }
-
+  function notifyCompleted() {
     try {
       window.parent.postMessage(
         {
           type: "lesson-completed",
-          command: "/model opus"
+          lesson: "opus-workflows",
+          completed: true
         },
         "*"
       );
@@ -285,26 +544,21 @@
 
   function setupInputEvents(inputEl) {
     inputEl.addEventListener("keydown", function (e) {
-      if (completed) {
-        e.preventDefault();
-        return;
-      }
       if (e.key === "Enter") {
         e.preventDefault();
-        var value = inputEl.value;
-        handleCommand(value, inputEl);
+        handleCommand(inputEl.value, inputEl);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        if (history.length > 0) {
-          historyIndex = Math.max(0, historyIndex - 1);
-          inputEl.value = history[historyIndex] || "";
+        if (state.history.length > 0) {
+          state.historyIndex = Math.max(0, state.historyIndex - 1);
+          inputEl.value = state.history[state.historyIndex] || "";
           moveCaretToEnd(inputEl);
         }
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        if (history.length > 0) {
-          historyIndex = Math.min(history.length, historyIndex + 1);
-          inputEl.value = history[historyIndex] || "";
+        if (state.history.length > 0) {
+          state.historyIndex = Math.min(state.history.length, state.historyIndex + 1);
+          inputEl.value = state.history[state.historyIndex] || "";
           moveCaretToEnd(inputEl);
         }
       }
@@ -318,18 +572,58 @@
     });
   }
 
+  function insertCommand(cmd) {
+    if (!currentInput) currentInput = showNewPrompt();
+    currentInput.value = cmd;
+    currentInput.focus();
+    moveCaretToEnd(currentInput);
+  }
+
+  document.querySelectorAll(".chip").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      insertCommand(chip.getAttribute("data-cmd"));
+    });
+  });
+
   terminal.addEventListener("click", function () {
-    if (currentInput && !completed) {
-      currentInput.focus();
-    }
+    if (currentInput) currentInput.focus();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    state = {
+      done: { model: false, fast: false, workflows: false },
+      completed: false,
+      step: 1,
+      history: [],
+      historyIndex: -1
+    };
+    output.innerHTML = "";
+    appendLine("Terminal reset. Lesson restarted.", "muted");
+    currentInput = showNewPrompt();
+    setupInputEvents(currentInput);
+    updateProgress();
+    updateHint();
   });
 
   function init() {
-    appendLine("Введите команду /model opus", "muted");
+    updateProgress();
+    updateHint();
+
+    if (state.completed) {
+      appendLine("Lesson already completed. Type commands to review, or Reset lesson to start over.", "muted");
+    } else if (state.done.model || state.done.fast || state.done.workflows) {
+      appendLine("Welcome back. Your progress was restored.", "muted");
+    } else {
+      appendLine("Simulated Claude Code prompt ready.", "muted");
+      appendLine("Type a command and press Enter. Click a chip above to insert a command.", "muted");
+    }
+
     currentInput = showNewPrompt();
     setupInputEvents(currentInput);
   }
 
+  loadState();
   init();
 })();
 </script>
