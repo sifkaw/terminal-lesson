@@ -3,21 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Opus 4.8 &amp; Workflows — Lesson</title>
+<title>Terminal Learning Simulator</title>
 <style>
+  /* ============================================================
+     STYLES — dark terminal look (original, not a clone)
+     ============================================================ */
   :root {
-    --bg: #0d0d0d;
-    --panel: #161616;
-    --term-bg: #000000;
-    --green: #2ec27e;
-    --prompt: #2ec27e;
-    --orange: #e8a33d;
+    --bg: #0b0e14;
+    --bg-panel: #11151c;
+    --bg-terminal: #0d1117;
+    --fg: #c9d1d9;
+    --green: #3fb950;
+    --orange: #f0883e;
+    --purple: #bc8cff;
     --red: #ff5f56;
     --yellow: #ffbd2e;
-    --green-dot: #27c93f;
-    --text: #d4d4d4;
-    --muted: #8a8a8a;
-    --border: #262626;
+    --green-btn: #27c93f;
+    --muted: #8b949e;
+    --border: #21262d;
+    --blue: #58a6ff;
+    --accent: #1f6feb;
   }
 
   * { box-sizing: border-box; }
@@ -25,607 +30,1349 @@
   html, body {
     margin: 0;
     padding: 0;
+    height: 100%;
     background: var(--bg);
-    color: var(--text);
-    font-family: "SF Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
+    color: var(--fg);
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     font-size: 14px;
     line-height: 1.5;
   }
 
   .app {
-    width: 100%;
-    max-width: 1100px;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-width: 1400px;
     margin: 0 auto;
-    padding: 0 16px 24px;
   }
 
-  /* Top progress bar */
-  .progress-wrap {
-    width: 100%;
-    height: 4px;
-    background: #1f1f1f;
-    border-radius: 2px;
-    overflow: hidden;
+  /* ---- Top bar with traffic lights ---- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    flex: 0 0 auto;
   }
-  .progress-bar {
-    height: 100%;
-    width: 0%;
-    background: var(--orange);
-    transition: width 0.4s ease;
+  .lights { display: flex; gap: 8px; }
+  .light { width: 12px; height: 12px; border-radius: 50%; }
+  .light.red { background: var(--red); }
+  .light.yellow { background: var(--yellow); }
+  .light.green { background: var(--green-btn); }
+  .topbar .title {
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 0.5px;
   }
 
-  .top-row {
+  /* ---- Status bar ---- */
+  .statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 6px 14px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    flex: 0 0 auto;
+  }
+  .statusbar .item b { color: var(--fg); font-weight: 600; }
+  .statusbar .mode-shell b { color: var(--green); }
+  .statusbar .mode-claude b { color: var(--purple); }
+
+  /* ---- Main layout ---- */
+  .main {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .terminal-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--bg-terminal);
+  }
+
+  #terminal {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 12px 14px;
+    cursor: text;
+  }
+
+  #output div { white-space: pre-wrap; word-break: break-word; }
+
+  .line-out { color: var(--fg); }
+  .line-error { color: var(--red); }
+  .line-success { color: var(--green); }
+  .line-info { color: var(--blue); }
+  .line-muted { color: var(--muted); }
+  .line-warn { color: var(--yellow); }
+  .line-prompt-shell { color: var(--green); }
+  .line-prompt-claude { color: var(--purple); }
+
+  /* input line */
+  #inputLine {
+    display: flex;
+    align-items: center;
+    padding: 4px 14px 12px;
+    background: var(--bg-terminal);
+  }
+  #prompt {
+    white-space: pre;
+    margin-right: 8px;
+    flex: 0 0 auto;
+  }
+  #cmdInput {
+    flex: 1 1 auto;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: inherit;
+    caret-color: var(--green);
+  }
+
+  /* ---- Files panel ---- */
+  .files-panel {
+    flex: 0 0 280px;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .files-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 14px;
   }
-  .section-label {
-    color: var(--muted);
-    font-size: 12px;
-    letter-spacing: 0.5px;
-  }
-
-  .nav-crumb {
-    margin-top: 18px;
-    color: var(--text);
-    font-size: 15px;
-  }
-  .nav-crumb .sub {
-    color: var(--muted);
-  }
-
-  .task-title {
-    margin-top: 16px;
-    font-size: 17px;
-    font-weight: 600;
-    color: #f0f0f0;
-    max-width: 760px;
-  }
-
-  .hint-box {
-    margin-top: 14px;
-    background: rgba(232, 163, 61, 0.10);
-    border: 1px solid rgba(232, 163, 61, 0.35);
-    border-left: 3px solid var(--orange);
-    border-radius: 6px;
-    padding: 10px 14px;
-    color: var(--orange);
-    max-width: 760px;
-  }
-
-  .chips {
-    margin-top: 14px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .chip {
-    background: #1c1c1c;
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 6px 12px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 13px;
-    transition: border-color 0.2s, background 0.2s;
-  }
-  .chip:hover {
-    border-color: var(--orange);
-    background: #242424;
-  }
-
-  /* Layout: two columns */
-  .layout {
-    margin-top: 20px;
-    display: grid;
-    grid-template-columns: 1fr 280px;
-    gap: 16px;
-    align-items: start;
-  }
-
-  .terminal {
-    height: 420px;
-    background: var(--term-bg);
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--border);
-  }
-
-  .terminal-header {
-    background: #1c1c1c;
-    height: 38px;
-    display: flex;
-    align-items: center;
-    padding: 0 12px;
-    gap: 8px;
-    border-bottom: 1px solid #000;
-  }
-  .dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    display: inline-block;
-  }
-  .dot.red { background: var(--red); }
-  .dot.yellow { background: var(--yellow); }
-  .dot.green { background: var(--green-dot); }
-
-  .terminal-title {
-    color: var(--muted);
-    font-size: 12px;
-    margin-left: 8px;
-    user-select: none;
-  }
-
-  .terminal-body {
-    flex: 1;
+  #fileTree {
+    flex: 1 1 auto;
     overflow-y: auto;
-    padding: 12px;
-    color: var(--text);
-    cursor: text;
-  }
-  .terminal-body::-webkit-scrollbar { width: 8px; }
-  .terminal-body::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
-
-  .line { white-space: pre-wrap; word-break: break-word; }
-  .prompt-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .prompt {
-    color: var(--prompt);
-    flex-shrink: 0;
-    user-select: none;
-  }
-  .input-line {
-    flex: 1;
-    border: 1px solid var(--orange);
-    border-radius: 4px;
-    padding: 2px 6px;
-    background: #0a0a0a;
-    color: var(--text);
-    font-family: inherit;
-    font-size: inherit;
-    outline: none;
-    caret-color: var(--green);
-  }
-  .cmd-echo { color: var(--text); }
-  .success { color: var(--green); }
-  .error { color: var(--red); }
-  .info { color: var(--orange); }
-  .muted { color: var(--muted); }
-  .done-msg {
-    color: var(--green);
-    font-weight: bold;
-    margin-top: 6px;
-  }
-
-  /* Files panel */
-  .files-panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-  }
-  .files-header {
-    background: #1c1c1c;
-    padding: 10px 12px;
-    font-size: 13px;
-    color: var(--muted);
-    border-bottom: 1px solid #000;
-    letter-spacing: 0.5px;
-  }
-  .files-body {
-    padding: 14px 12px;
-    min-height: 120px;
-  }
-  .files-empty {
-    color: var(--muted);
+    padding: 8px 6px;
     font-size: 13px;
   }
-
-  .controls {
-    margin-top: 16px;
-    display: flex;
-    gap: 10px;
+  .tree-node {
+    padding: 1px 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    border-radius: 3px;
   }
-  .btn {
-    background: #1c1c1c;
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 8px 16px;
-    border-radius: 6px;
+  .tree-node:hover { background: #1b2230; }
+  .tree-node.active { background: #21304a; color: var(--blue); }
+  .tree-node .icon { display: inline-block; width: 16px; text-align: center; }
+  .tree-dir .icon { color: var(--blue); }
+  .tree-file .icon { color: var(--muted); }
+  .tree-children { padding-left: 14px; }
+
+  .file-preview {
+    border-top: 1px solid var(--border);
+    padding: 8px 12px;
+    max-height: 160px;
+    overflow-y: auto;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .file-preview .ph { color: var(--muted); font-style: italic; }
+
+  .reset-btn {
+    margin: 10px 14px;
+    padding: 8px;
+    background: #2d1b1b;
+    color: var(--red);
+    border: 1px solid #5a2a2a;
+    border-radius: 5px;
     cursor: pointer;
     font-family: inherit;
     font-size: 13px;
   }
-  .btn:hover { border-color: var(--orange); }
+  .reset-btn:hover { background: #3a2222; }
 
-  @media (max-width: 720px) {
-    .layout {
-      grid-template-columns: 1fr;
+  /* scrollbars */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* ---- Responsive: stack files panel below on mobile ---- */
+  @media (max-width: 760px) {
+    .main { flex-direction: column; }
+    .files-panel {
+      flex: 0 0 auto;
+      border-left: none;
+      border-top: 1px solid var(--border);
+      max-height: 40vh;
     }
-    .files-panel { order: 2; }
   }
 </style>
 </head>
 <body>
-  <div class="app">
-    <div class="progress-wrap">
-      <div class="progress-bar" id="progressBar"></div>
+<div class="app">
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="lights">
+      <span class="light red"></span>
+      <span class="light yellow"></span>
+      <span class="light green"></span>
     </div>
-
-    <div class="top-row">
-      <div class="section-label" id="sectionLabel">Section 3 of 10</div>
-    </div>
-
-    <div class="nav-crumb">
-      Opus 4.8 &amp; Workflows <span class="sub">/ Command a Fleet of Agents</span>
-    </div>
-
-    <div class="task-title">
-      Put Opus 4.8 behind the wheel. Type the model command to switch — this is a
-      simulated Claude Code prompt, so go ahead and run it.
-    </div>
-
-    <div class="hint-box" id="hintBox">Type /model opus to select Opus 4.8.</div>
-
-    <div class="chips">
-      <span class="chip" data-cmd="/model">/model</span>
-      <span class="chip" data-cmd="/fast">/fast</span>
-      <span class="chip" data-cmd="/workflows">/workflows</span>
-    </div>
-
-    <div class="layout">
-      <div class="terminal" id="terminal">
-        <div class="terminal-header">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
-          <span class="terminal-title">terminal</span>
-        </div>
-        <div class="terminal-body" id="output"></div>
-      </div>
-
-      <div class="files-panel">
-        <div class="files-header">FILES</div>
-        <div class="files-body">
-          <div class="files-empty">Empty folder</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="controls">
-      <button class="btn" id="resetBtn">Reset lesson</button>
-    </div>
+    <div class="title">terminal — learning sandbox</div>
   </div>
 
+  <!-- Status bar -->
+  <div class="statusbar" id="statusbar">
+    <span class="item" id="st-mode">Mode: <b>Shell</b></span>
+    <span class="item" id="st-model">Model: <b>—</b></span>
+    <span class="item" id="st-fast">Fast mode: <b>off</b></span>
+    <span class="item" id="st-path">Path: <b>/home/student</b></span>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="terminal-wrap">
+      <div id="terminal">
+        <div id="output"></div>
+        <div id="inputLine">
+          <span id="prompt"></span>
+          <input id="cmdInput" type="text" autocomplete="off" autocapitalize="off"
+                 autocorrect="off" spellcheck="false" />
+        </div>
+      </div>
+    </div>
+
+    <div class="files-panel">
+      <div class="files-header"><span>FILES</span></div>
+      <div id="fileTree"></div>
+      <div class="file-preview" id="filePreview">
+        <span class="ph">Click a file to preview its contents.</span>
+      </div>
+      <button class="reset-btn" id="resetBtn">Reset environment</button>
+    </div>
+  </div>
+</div>
+
 <script>
-(function () {
-  "use strict";
+"use strict";
 
-  var output = document.getElementById("output");
-  var terminal = document.getElementById("terminal");
-  var progressBar = document.getElementById("progressBar");
-  var hintBox = document.getElementById("hintBox");
-  var resetBtn = document.getElementById("resetBtn");
-  var sectionLabel = document.getElementById("sectionLabel");
-
-  var PROMPT = "user@terminal:~$";
-  var STORAGE_KEY = "opus-workflows-lesson-state";
-
-  var LESSON_TOTAL = 3;
-
-  var state = {
-    done: { model: false, fast: false, workflows: false },
-    completed: false,
-    step: 1,
-    history: [],
-    historyIndex: -1
+/* ============================================================
+   1. INITIAL FILE SYSTEM
+   ============================================================
+   The virtual file system is a nested object.
+   - A directory node: { type: 'dir', children: { name: node, ... } }
+   - A file node:       { type: 'file', content: '...' }
+   ============================================================ */
+function buildInitialFS() {
+  return {
+    type: 'dir',
+    children: {
+      home: {
+        type: 'dir',
+        children: {
+          student: {
+            type: 'dir',
+            children: {
+              'README.md': {
+                type: 'file',
+                content:
+                  '# Welcome to the Terminal Learning Simulator\n' +
+                  '\n' +
+                  'This is a safe, virtual environment for practicing shell and\n' +
+                  'Claude Code commands. Nothing here touches your real computer.\n' +
+                  '\n' +
+                  'Try:  help        - list shell commands\n' +
+                  '       claude     - enter the simulated Claude Code mode\n' +
+                  '       ls -la     - list files with details\n'
+              },
+              Documents: { type: 'dir', children: {} },
+              Downloads: { type: 'dir', children: {} },
+              projects: { type: 'dir', children: {} }
+            }
+          }
+        }
+      }
+    }
   };
+}
 
-  var currentInput = null;
+/* ============================================================
+   2. STATE
+   ============================================================ */
+const STORAGE_KEY = 'claudeTerminalSimulator:v1';
 
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) { /* ignore */ }
+const state = {
+  fs: buildInitialFS(),
+  cwd: '/home/student',        // current working directory (absolute)
+  mode: 'shell',               // 'shell' | 'claude'
+  history: [],                 // array of entered command strings
+  model: 'opus',               // opus | sonnet | haiku
+  fastMode: false,             // boolean
+  contextTokens: 12450,        // simulated context usage
+  sessionActive: true
+};
+
+/* History navigation index (for ArrowUp/Down) */
+let historyNavIndex = null;  // null means "current typing"
+
+/* ============================================================
+   3. PATH UTILITIES
+   ============================================================ */
+const HOME = '/home/student';
+
+// Normalize any path (absolute, relative, ~, ., ..) against cwd.
+function normalizePath(input, base) {
+  let p = (input === undefined || input === null) ? '' : String(input).trim();
+  if (p === '' || p === '~') {
+    return p === '~' ? HOME : base;
   }
-
-  function loadState() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      var parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") {
-        state = parsed;
-        if (!state.history) state.history = [];
-        if (typeof state.historyIndex !== "number") state.historyIndex = state.history.length;
-        if (!state.done) state.done = { model: false, fast: false, workflows: false };
-      }
-    } catch (e) { /* ignore */ }
+  if (p === '~' || p.startsWith('~/')) {
+    p = HOME + p.slice(1);
   }
-
-  function progressPercent() {
-    var count = 0;
-    if (state.done.model) count++;
-    if (state.done.fast) count++;
-    if (state.done.workflows) count++;
-    if (state.completed) count = LESSON_TOTAL;
-    return Math.round((count / LESSON_TOTAL) * 100);
+  let segs;
+  if (p.startsWith('/')) {
+    segs = [];
+  } else {
+    segs = base.split('/').filter(Boolean);
   }
-
-  function updateProgress() {
-    progressBar.style.width = progressPercent() + "%";
-  }
-
-  function updateHint() {
-    if (state.completed) {
-      hintBox.textContent = "Lesson completed! You switched models, enabled fast mode and opened workflows.";
-      return;
+  const parts = p.split('/');
+  for (const part of parts) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      if (segs.length > 0) segs.pop();
+      continue;
     }
-    if (!state.done.model) {
-      hintBox.textContent = "Type /model opus to select Opus 4.8.";
-    } else if (!state.done.fast) {
-      hintBox.textContent = "Now enable fast mode. Type /fast.";
-    } else if (!state.done.workflows) {
-      hintBox.textContent = "Open workflows. Type /workflows.";
-    }
+    segs.push(part);
   }
+  return '/' + segs.join('/');
+}
 
-  function appendLine(text, className) {
-    var div = document.createElement("div");
-    div.className = "line" + (className ? " " + className : "");
-    div.textContent = text;
-    output.appendChild(div);
-    return div;
+// Get node by absolute path, or null if missing.
+function getNode(path) {
+  const abs = normalizePath(path, HOME);
+  if (abs === '/' || abs === '') return state.fs;
+  const segs = abs.split('/').filter(Boolean);
+  let node = state.fs;
+  for (const s of segs) {
+    if (!node || node.type !== 'dir' || !node.children[s]) return null;
+    node = node.children[s];
   }
+  return node;
+}
 
-  function scrollToBottom() {
-    output.scrollTop = output.scrollHeight;
+// Get parent directory node + base name for an absolute path.
+function getParent(path) {
+  const abs = normalizePath(path, HOME);
+  const segs = abs.split('/').filter(Boolean);
+  const name = segs.pop();
+  const parentPath = '/' + segs.join('/');
+  const parent = getNode(parentPath);
+  return { parent, name, parentPath };
+}
+
+// Display path with home shown as ~
+function displayPath(p) {
+  if (p === HOME) return '~';
+  if (p.startsWith(HOME + '/')) return '~' + p.slice(HOME.length);
+  return p;
+}
+
+/* ============================================================
+   4. VIRTUAL FILE SYSTEM OPERATIONS
+   ============================================================ */
+function makeDir(path) {
+  const abs = normalizePath(path, state.cwd);
+  const { parent, name } = getParent(abs);
+  if (!parent || parent.type !== 'dir') return { error: 'no such file or directory' };
+  if (parent.children[name]) return { error: 'File exists' };
+  parent.children[name] = { type: 'dir', children: {} };
+  return { ok: true };
+}
+
+function createFile(path) {
+  const abs = normalizePath(path, state.cwd);
+  const { parent, name } = getParent(abs);
+  if (!parent || parent.type !== 'dir') return { error: 'no such file or directory' };
+  if (parent.children[name]) return { error: 'File exists' };
+  parent.children[name] = { type: 'file', content: '' };
+  return { ok: true };
+}
+
+function writeFile(path, content, append) {
+  const abs = normalizePath(path, state.cwd);
+  const { parent, name } = getParent(abs);
+  if (!parent || parent.type !== 'dir') return { error: 'no such file or directory' };
+  const existing = parent.children[name];
+  if (existing && existing.type === 'dir') return { error: 'Is a directory' };
+  if (existing && existing.type === 'file') {
+    existing.content = append ? existing.content + content : content;
+  } else {
+    parent.children[name] = { type: 'file', content: content };
   }
+  return { ok: true };
+}
 
-  function createInputLine() {
-    var wrap = document.createElement("div");
-    wrap.className = "line prompt-line";
-
-    var promptSpan = document.createElement("span");
-    promptSpan.className = "prompt";
-    promptSpan.textContent = PROMPT;
-
-    var input = document.createElement("input");
-    input.type = "text";
-    input.className = "input-line";
-    input.autocomplete = "off";
-    input.spellcheck = false;
-    input.setAttribute("aria-label", "Командная строка терминала");
-
-    wrap.appendChild(promptSpan);
-    wrap.appendChild(input);
-    output.appendChild(wrap);
-    input.focus();
-    scrollToBottom();
-    return input;
+function removeNode(path, recursive) {
+  const abs = normalizePath(path, state.cwd);
+  const node = getNode(abs);
+  if (!node) return { error: 'No such file or directory' };
+  if (node.type === 'dir' && !recursive) {
+    if (Object.keys(node.children).length > 0) return { error: 'Is a directory' };
   }
+  const { parent, name } = getParent(abs);
+  if (!parent) return { error: 'cannot remove root' };
+  delete parent.children[name];
+  return { ok: true };
+}
 
-  function showNewPrompt() {
-    return createInputLine();
+function rmdir(path) {
+  const abs = normalizePath(path, state.cwd);
+  const node = getNode(abs);
+  if (!node) return { error: 'No such file or directory' };
+  if (node.type !== 'dir') return { error: 'Not a directory' };
+  if (Object.keys(node.children).length > 0) return { error: 'Directory not empty' };
+  const { parent, name } = getParent(abs);
+  delete parent.children[name];
+  return { ok: true };
+}
+
+function moveNode(src, dst) {
+  const srcAbs = normalizePath(src, state.cwd);
+  const srcNode = getNode(srcAbs);
+  if (!srcNode) return { error: 'No such file or directory' };
+  const dstAbs = normalizePath(dst, state.cwd);
+  const dstParent = getParent(dstAbs);
+  if (!dstParent.parent || dstParent.parent.type !== 'dir') {
+    return { error: 'No such file or directory' };
   }
-
-  function matchCommand(cmd) {
-    var map = {
-      "model": "model",
-      "model opus": "model opus",
-      "fast": "fast",
-      "workflows": "workflows",
-      "help": "help",
-      "clear": "clear"
-    };
-    if (map[cmd]) return map[cmd];
-    if (cmd.indexOf("/model") === 0) return "model";
-    if (cmd.indexOf("/fast") === 0) return "fast";
-    if (cmd.indexOf("/workflows") === 0) return "workflows";
-    return null;
+  // if destination is an existing directory, place inside it
+  const dstNode = dstParent.parent.children[dstParent.name];
+  let finalName = dstParent.name;
+  let finalParent = dstParent.parent;
+  if (dstNode && dstNode.type === 'dir') {
+    finalParent = dstNode;
+    finalName = srcAbs.split('/').filter(Boolean).pop();
   }
+  if (finalParent.children[finalName]) return { error: 'File exists' };
+  // detach
+  const { parent: sp, name: sn } = getParent(srcAbs);
+  delete sp.children[sn];
+  finalParent.children[finalName] = srcNode;
+  return { ok: true };
+}
 
-  function handleCommand(raw, inputEl) {
-    var cmd = raw.trim();
-    var normalized = cmd.toLowerCase();
-
-    var echo = document.createElement("div");
-    echo.className = "line cmd-echo";
-    var p = document.createElement("span");
-    p.className = "prompt";
-    p.textContent = PROMPT + " ";
-    echo.appendChild(p);
-    echo.appendChild(document.createTextNode(raw));
-    output.replaceChild(echo, inputEl.parentNode);
-
-    if (cmd.length > 0) {
-      state.history.push(cmd);
-    }
-    state.historyIndex = state.history.length;
-
-    var kind = matchCommand(normalized);
-
-    if (kind === "clear") {
-      output.innerHTML = "";
-      currentInput = showNewPrompt();
-      return;
-    }
-
-    if (kind === "help") {
-      appendLine("Available commands:", "muted");
-      appendLine("  /model        — list available models", "info");
-      appendLine("  /model opus   — select Opus 4.8", "info");
-      appendLine("  /fast         — enable Fast mode", "info");
-      appendLine("  /workflows    — open Workflows", "info");
-      appendLine("  clear         — clear the terminal", "info");
-      appendLine("  help          — show this list", "info");
-      currentInput = showNewPrompt();
-      return;
-    }
-
-    if (kind === "model") {
-      appendLine("Available models:", "muted");
-      appendLine("- opus", "info");
-      appendLine("- sonnet", "info");
-      appendLine("- haiku", "info");
-      currentInput = showNewPrompt();
-      return;
-    }
-
-    if (kind === "model opus") {
-      appendLine("✓ Now using Opus 4.8 (claude-opus-4-8) — the most capable model.", "success");
-      if (!state.done.model) {
-        state.done.model = true;
-        state.step = Math.max(state.step, 2);
-      }
-      afterStep();
-      currentInput = showNewPrompt();
-      return;
-    }
-
-    if (kind === "fast") {
-      appendLine("⚡ Fast mode ON — same Opus model, faster output. (research preview)", "info");
-      if (!state.done.fast) {
-        state.done.fast = true;
-        state.step = Math.max(state.step, 3);
-      }
-      afterStep();
-      currentInput = showNewPrompt();
-      return;
-    }
-
-    if (kind === "workflows") {
-      appendLine("✓ Workflows opened.", "success");
-      appendLine("You can now coordinate multiple agents in parallel.", "info");
-      if (!state.done.workflows) {
-        state.done.workflows = true;
-      }
-      if (!state.completed) {
-        state.completed = true;
-        state.step = LESSON_TOTAL + 1;
-      }
-      afterStep();
-      appendLine("Lesson completed!", "done-msg");
-      currentInput = showNewPrompt();
-      notifyCompleted();
-      return;
-    }
-
-    appendLine("Command not found. Type help to see available commands.", "error");
-    currentInput = showNewPrompt();
+function copyNode(src, dst) {
+  const srcAbs = normalizePath(src, state.cwd);
+  const srcNode = getNode(srcAbs);
+  if (!srcNode) return { error: 'No such file or directory' };
+  const dstAbs = normalizePath(dst, state.cwd);
+  const dstParent = getParent(dstAbs);
+  if (!dstParent.parent || dstParent.parent.type !== 'dir') {
+    return { error: 'No such file or directory' };
   }
-
-  function afterStep() {
-    updateHint();
-    updateProgress();
-    saveState();
+  const dstNode = dstParent.parent.children[dstParent.name];
+  let finalName = dstParent.name;
+  let finalParent = dstParent.parent;
+  if (dstNode && dstNode.type === 'dir') {
+    finalParent = dstNode;
+    finalName = srcAbs.split('/').filter(Boolean).pop();
   }
+  if (finalParent.children[finalName]) return { error: 'File exists' };
+  finalParent.children[finalName] = cloneNode(srcNode);
+  return { ok: true };
+}
 
-  function notifyCompleted() {
-    try {
-      window.parent.postMessage(
-        {
-          type: "lesson-completed",
-          lesson: "opus-workflows",
-          completed: true
-        },
-        "*"
-      );
-    } catch (e) { /* ignore */ }
-  }
+function cloneNode(node) {
+  if (node.type === 'file') return { type: 'file', content: node.content };
+  const children = {};
+  for (const k in node.children) children[k] = cloneNode(node.children[k]);
+  return { type: 'dir', children };
+}
 
-  function setupInputEvents(inputEl) {
-    inputEl.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        handleCommand(inputEl.value, inputEl);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        if (state.history.length > 0) {
-          state.historyIndex = Math.max(0, state.historyIndex - 1);
-          inputEl.value = state.history[state.historyIndex] || "";
-          moveCaretToEnd(inputEl);
-        }
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        if (state.history.length > 0) {
-          state.historyIndex = Math.min(state.history.length, state.historyIndex + 1);
-          inputEl.value = state.history[state.historyIndex] || "";
-          moveCaretToEnd(inputEl);
-        }
-      }
-    });
-  }
+// Count files recursively (for /status)
+function countFiles(node) {
+  if (!node) return 0;
+  if (node.type === 'file') return 1;
+  let c = 0;
+  for (const k in node.children) c += countFiles(node.children[k]);
+  return c;
+}
 
-  function moveCaretToEnd(el) {
-    var len = el.value.length;
-    requestAnimationFrame(function () {
-      el.setSelectionRange(len, len);
-    });
-  }
+/* ============================================================
+   5. SHELL COMMAND PARSER
+   ============================================================ */
+const SHELL_COMMANDS = [
+  'help','clear','pwd','ls','cd','mkdir','touch','cat','echo','rm',
+  'rmdir','mv','cp','tree','history','whoami','date','uname','claude','reset'
+];
 
-  function insertCommand(cmd) {
-    if (!currentInput) currentInput = showNewPrompt();
-    currentInput.value = cmd;
-    currentInput.focus();
-    moveCaretToEnd(currentInput);
-  }
-
-  document.querySelectorAll(".chip").forEach(function (chip) {
-    chip.addEventListener("click", function () {
-      insertCommand(chip.getAttribute("data-cmd"));
-    });
-  });
-
-  terminal.addEventListener("click", function () {
-    if (currentInput) currentInput.focus();
-  });
-
-  resetBtn.addEventListener("click", function () {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
-    state = {
-      done: { model: false, fast: false, workflows: false },
-      completed: false,
-      step: 1,
-      history: [],
-      historyIndex: -1
-    };
-    output.innerHTML = "";
-    appendLine("Terminal reset. Lesson restarted.", "muted");
-    currentInput = showNewPrompt();
-    setupInputEvents(currentInput);
-    updateProgress();
-    updateHint();
-  });
-
-  function init() {
-    updateProgress();
-    updateHint();
-
-    if (state.completed) {
-      appendLine("Lesson already completed. Type commands to review, or Reset lesson to start over.", "muted");
-    } else if (state.done.model || state.done.fast || state.done.workflows) {
-      appendLine("Welcome back. Your progress was restored.", "muted");
+// Tokenizer that respects single and double quotes.
+function tokenize(str) {
+  const tokens = [];
+  let cur = '';
+  let quote = null;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+      else cur += ch;
     } else {
-      appendLine("Simulated Claude Code prompt ready.", "muted");
-      appendLine("Type a command and press Enter. Click a chip above to insert a command.", "muted");
+      if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === ' ' || ch === '\t') {
+        if (cur !== '') { tokens.push(cur); cur = ''; }
+      } else cur += ch;
     }
+  }
+  if (cur !== '') tokens.push(cur);
+  return tokens;
+}
 
-    currentInput = showNewPrompt();
-    setupInputEvents(currentInput);
+function runShellCommand(raw) {
+  const tokens = tokenize(raw);
+  if (tokens.length === 0) return;
+  const cmd = tokens[0];
+  const args = tokens.slice(1);
+
+  switch (cmd) {
+    case 'help':        return cmdHelp();
+    case 'clear':       return cmdClear();
+    case 'pwd':         return cmdPwd();
+    case 'ls':          return cmdLs(args);
+    case 'cd':          return cmdCd(args);
+    case 'mkdir':       return cmdMkdir(args);
+    case 'touch':       return cmdTouch(args);
+    case 'cat':         return cmdCat(args);
+    case 'echo':        return cmdEcho(tokens);
+    case 'rm':          return cmdRm(args);
+    case 'rmdir':       return cmdRmdir(args);
+    case 'mv':          return cmdMv(args);
+    case 'cp':          return cmdCp(args);
+    case 'tree':        return cmdTree(args);
+    case 'history':     return cmdHistory();
+    case 'whoami':      return printLine('student', 'line-out');
+    case 'date':        return printLine(new Date().toString(), 'line-out');
+    case 'uname':       return printLine('BrowserOS learning-sandbox 1.0', 'line-out');
+    case 'claude':      return enterClaudeMode();
+    case 'reset':       return cmdReset();
+    default:
+      return printLine('command not found: ' + cmd, 'line-error');
+  }
+}
+
+function cmdHelp() {
+  const rows = [
+    ['help', 'Show this list of commands'],
+    ['clear', 'Clear the terminal screen'],
+    ['pwd', 'Print the current working directory'],
+    ['ls', 'List directory contents'],
+    ['ls -la', 'List with permissions, type and size'],
+    ['cd <dir>', 'Change directory'],
+    ['cd ..', 'Go up one level'],
+    ['cd ~', 'Go to home directory'],
+    ['mkdir <name>', 'Create a directory'],
+    ['touch <file>', 'Create an empty file'],
+    ['cat <file>', 'Show file contents'],
+    ['echo "text"', 'Print text'],
+    ['echo "text" > file', 'Overwrite file with text'],
+    ['echo "text" >> file', 'Append text to file'],
+    ['rm <file>', 'Remove a file'],
+    ['rm -r <dir>', 'Remove a directory recursively'],
+    ['rmdir <dir>', 'Remove an empty directory'],
+    ['mv <old> <new>', 'Move / rename a file or directory'],
+    ['cp <src> <dst>', 'Copy a file'],
+    ['tree', 'Show directory tree'],
+    ['history', 'Show command history'],
+    ['whoami', 'Print current user'],
+    ['date', 'Print current date and time'],
+    ['uname', 'Print system information'],
+    ['claude', 'Enter simulated Claude Code mode'],
+    ['reset', 'Reset the virtual environment']
+  ];
+  printLine('Available shell commands:', 'line-info');
+  for (const [c, d] of rows) {
+    printLine('  ' + pad(c, 22) + d, 'line-out');
+  }
+}
+
+function pad(s, n) { return (s + ' '.repeat(n)).slice(0, n); }
+
+function cmdClear() {
+  document.getElementById('output').innerHTML = '';
+}
+
+function cmdPwd() {
+  printLine(state.cwd, 'line-out');
+}
+
+function cmdLs(args) {
+  let longFormat = false;
+  const paths = [];
+  for (const a of args) {
+    if (a === '-la' || a === '-al' || a === '-a' || a === '-l') longFormat = true;
+    else if (a.startsWith('-')) { /* ignore unknown flags */ }
+    else paths.push(a);
+  }
+  const target = paths.length ? paths[0] : state.cwd;
+  const node = getNode(target);
+  if (!node) return printLine('ls: cannot access ' + target + ': No such file or directory', 'line-error');
+  if (node.type === 'file') {
+    return printLine(target.split('/').filter(Boolean).pop(), 'line-out');
+  }
+  const names = Object.keys(node.children).sort();
+  if (names.length === 0) return;
+  if (!longFormat) {
+    printLine(names.join('  '), 'line-out');
+    return;
+  }
+  // long format
+  for (const name of names) {
+    const child = node.children[name];
+    const perms = child.type === 'dir' ? 'drwxr-xr-x' : '-rw-r--r--';
+    const size = child.type === 'dir' ? 4096 : (child.content ? child.content.length : 0);
+    const typeTag = child.type === 'dir' ? 'dir ' : 'file';
+    printLine(perms + '  ' + pad(String(size), 8) + '  ' + pad(typeTag, 5) + '  ' + name, 'line-out');
+  }
+}
+
+function cmdCd(args) {
+  const target = args.length ? args[0] : HOME;
+  const abs = normalizePath(target, state.cwd);
+  const node = getNode(abs);
+  if (!node) return printLine('cd: no such file or directory: ' + target, 'line-error');
+  if (node.type !== 'dir') return printLine('cd: not a directory: ' + target, 'line-error');
+  state.cwd = abs;
+}
+
+function cmdMkdir(args) {
+  if (args.length === 0) return printLine('mkdir: missing operand', 'line-error');
+  for (const a of args) {
+    if (a.startsWith('-')) continue;
+    const r = makeDir(a);
+    if (r.error === 'File exists') return printLine('mkdir: cannot create directory ' + a + ': File exists', 'line-error');
+    if (r.error) return printLine('mkdir: ' + a + ': ' + r.error, 'line-error');
+  }
+}
+
+function cmdTouch(args) {
+  if (args.length === 0) return printLine('touch: missing operand', 'line-error');
+  for (const a of args) {
+    if (a.startsWith('-')) continue;
+    const r = createFile(a);
+    if (r.error === 'File exists') continue; // touch on existing file is fine
+    if (r.error) return printLine('touch: ' + a + ': ' + r.error, 'line-error');
+  }
+}
+
+function cmdCat(args) {
+  if (args.length === 0) return printLine('cat: missing operand', 'line-error');
+  for (const a of args) {
+    const node = getNode(a);
+    if (!node) return printLine('cat: ' + a + ': No such file', 'line-error');
+    if (node.type === 'dir') return printLine('cat: ' + a + ': Is a directory', 'line-error');
+    printLine(node.content === '' ? '' : node.content, 'line-out');
+  }
+}
+
+function cmdEcho(tokens) {
+  // tokens[0] === 'echo'
+  const idx = tokens.findIndex((t, i) => i > 0 && (t === '>' || t === '>>'));
+  if (idx !== -1) {
+    const redirect = tokens[idx];
+    const target = tokens[idx + 1];
+    if (!target) return printLine('echo: missing redirect target', 'line-error');
+    const content = tokens.slice(1, idx).join(' ');
+    const r = writeFile(target, content, redirect === '>>');
+    if (r.error) return printLine('echo: ' + target + ': ' + r.error, 'line-error');
+    return;
+  }
+  printLine(tokens.slice(1).join(' '), 'line-out');
+}
+
+function cmdRm(args) {
+  let recursive = false;
+  const paths = [];
+  for (const a of args) {
+    if (a === '-r' || a === '-rf' || a === '-fr' || a === '-f') recursive = true;
+    else paths.push(a);
+  }
+  if (paths.length === 0) return printLine('rm: missing operand', 'line-error');
+  for (const p of paths) {
+    const node = getNode(p);
+    if (!node) return printLine("rm: cannot remove '" + p + "': No such file or directory", 'line-error');
+    if (node.type === 'dir' && !recursive) {
+      return printLine("rm: cannot remove '" + p + "': Is a directory", 'line-error');
+    }
+    const r = removeNode(p, recursive);
+    if (r.error) return printLine("rm: cannot remove '" + p + "': " + r.error, 'line-error');
+  }
+}
+
+function cmdRmdir(args) {
+  if (args.length === 0) return printLine('rmdir: missing operand', 'line-error');
+  for (const p of args) {
+    const r = rmdir(p);
+    if (r.error === 'No such file or directory') return printLine("rmdir: failed to remove '" + p + "': No such file or directory", 'line-error');
+    if (r.error === 'Not a directory') return printLine("rmdir: failed to remove '" + p + "': Not a directory", 'line-error');
+    if (r.error === 'Directory not empty') return printLine("rmdir: failed to remove '" + p + "': Directory not empty", 'line-error');
+    if (r.error) return printLine("rmdir: failed to remove '" + p + "': " + r.error, 'line-error');
+  }
+}
+
+function cmdMv(args) {
+  if (args.length < 2) return printLine('mv: missing operand', 'line-error');
+  const r = moveNode(args[0], args[1]);
+  if (r.error) return printLine("mv: '" + args[0] + "': " + r.error, 'line-error');
+}
+
+function cmdCp(args) {
+  if (args.length < 2) return printLine('cp: missing operand', 'line-error');
+  const r = copyNode(args[0], args[1]);
+  if (r.error) return printLine("cp: '" + args[0] + "': " + r.error, 'line-error');
+}
+
+function cmdTree(args) {
+  const target = args.length ? args[0] : state.cwd;
+  const node = getNode(target);
+  if (!node) return printLine('tree: ' + target + ': No such file or directory', 'line-error');
+  const rootName = target === '/' ? '/' : target.split('/').filter(Boolean).pop();
+  printLine(rootName, 'line-info');
+  treeRec(node, '');
+}
+
+function treeRec(node, prefix) {
+  const names = Object.keys(node.children).sort();
+  names.forEach((name, i) => {
+    const last = i === names.length - 1;
+    const branch = last ? '└── ' : '├── ';
+    const child = node.children[name];
+    const label = child.type === 'dir' ? name + '/' : name;
+    printLine(prefix + branch + label, 'line-out');
+    if (child.type === 'dir') {
+      treeRec(child, prefix + (last ? '    ' : '│   '));
+    }
+  });
+}
+
+function cmdHistory() {
+  state.history.forEach((h, i) => {
+    printLine('  ' + pad(String(i + 1), 5) + h, 'line-out');
+  });
+}
+
+function cmdReset() {
+  if (window.confirm('Reset the virtual environment to its initial state?')) {
+    doReset();
+    printLine('Environment reset to initial state.', 'line-success');
+  }
+}
+
+/* ============================================================
+   6. CLAUDE COMMAND PARSER
+   ============================================================ */
+const SLASH_COMMANDS = [
+  '/help','/model','/fast','/permissions','/status','/context','/cost',
+  '/clear','/compact','/init','/memory','/resume','/workflows','/agents','/exit'
+];
+
+function enterClaudeMode() {
+  state.mode = 'claude';
+  state.sessionActive = true;
+  const box = [
+    '╭────────────────────────────────────────────╮',
+    '│ Claude Code Learning Simulator             │',
+    '│ Type /help to see available commands       │',
+    '╰────────────────────────────────────────────╯'
+  ];
+  for (const l of box) printLine(l, 'line-prompt-claude');
+  printLine('', 'line-out');
+}
+
+function exitClaudeMode() {
+  state.mode = 'shell';
+  printLine('Exited Claude Code simulator. Back to shell.', 'line-info');
+}
+
+function runClaudeInput(raw) {
+  const text = raw.trim();
+  if (text === '') return;
+
+  // Slash commands
+  if (text.startsWith('/')) {
+    return runSlashCommand(text);
   }
 
-  loadState();
-  init();
-})();
+  // Simulated natural-language responses
+  const lower = text.toLowerCase();
+  if (lower.includes('file') || lower.includes('files') ||
+      lower.includes('файл') || lower.includes('файлы')) {
+    printLine('I can inspect the virtual files in the current workspace. Try /status or return to shell with /exit and use ls.', 'line-out');
+  } else if (lower.includes('refactor') || lower.includes('рефактор')) {
+    printLine('I would first inspect the project structure, identify dependencies, and propose a safe refactoring plan.', 'line-out');
+  } else if (lower.includes('test') || lower.includes('тест')) {
+    printLine('I would review the project and create a focused test plan before changing code.', 'line-out');
+  } else {
+    printLine('This is a learning simulator. I can demonstrate Claude Code commands, but no real AI request is being made.', 'line-out');
+  }
+  // simulate context growth
+  state.contextTokens += Math.floor(40 + Math.random() * 260);
+}
+
+function runSlashCommand(cmd) {
+  const parts = cmd.split(/\s+/);
+  const name = parts[0];
+  const arg = parts.slice(1).join(' ').trim();
+
+  switch (name) {
+    case '/help':
+      printLine('Available slash commands:', 'line-info');
+      for (const c of SLASH_COMMANDS) printLine('  ' + c, 'line-out');
+      break;
+
+    case '/model':
+      if (!arg) {
+        printLine('Available models:', 'line-info');
+        printLine('  1. opus', 'line-out');
+        printLine('  2. sonnet', 'line-out');
+        printLine('  3. haiku', 'line-out');
+      } else if (arg === 'opus' || arg === 'sonnet' || arg === 'haiku') {
+        state.model = arg;
+        printLine('✓ Model set to ' + cap(arg), 'line-success');
+      } else {
+        printLine('Unknown model: ' + arg, 'line-error');
+      }
+      break;
+
+    case '/fast':
+      state.fastMode = !state.fastMode;
+      printLine('Fast mode: ' + (state.fastMode ? 'ON' : 'OFF'), 'line-info');
+      break;
+
+    case '/permissions':
+      printLine('Permissions:', 'line-info');
+      printLine('  - Read files: allowed', 'line-out');
+      printLine('  - Edit files: ask', 'line-out');
+      printLine('  - Run commands: ask', 'line-out');
+      printLine('  - Network: blocked', 'line-out');
+      break;
+
+    case '/status':
+      printLine('Session status:', 'line-info');
+      printLine('  Mode:       Claude Code (simulated)', 'line-out');
+      printLine('  Model:      ' + cap(state.model), 'line-out');
+      printLine('  Fast mode:  ' + (state.fastMode ? 'ON' : 'OFF'), 'line-out');
+      printLine('  Directory:  ' + state.cwd, 'line-out');
+      printLine('  Files:      ' + countFiles(getNode(state.cwd)) + ' in current dir tree', 'line-out');
+      printLine('  History:    ' + state.history.length + ' commands', 'line-out');
+      printLine('  Session:    ' + (state.sessionActive ? 'active' : 'inactive'), 'line-out');
+      break;
+
+    case '/context':
+      printLine('Context: ' + state.contextTokens.toLocaleString() + ' / 200,000 tokens', 'line-info');
+      break;
+
+    case '/cost':
+      printLine('Estimated session cost: $0.00', 'line-out');
+      printLine('Learning simulator — no real API calls were made.', 'line-muted');
+      break;
+
+    case '/clear':
+      document.getElementById('output').innerHTML = '';
+      break;
+
+    case '/compact':
+      state.contextTokens = 1800 + Math.floor(Math.random() * 400);
+      printLine('✓ Conversation compacted.', 'line-success');
+      break;
+
+    case '/init':
+      initClaudeMd();
+      break;
+
+    case '/memory':
+      showMemory();
+      break;
+
+    case '/resume':
+      printLine('No previous sessions found.', 'line-muted');
+      break;
+
+    case '/workflows':
+      printLine('Available workflows:', 'line-info');
+      printLine('  - code-review', 'line-out');
+      printLine('  - refactor', 'line-out');
+      printLine('  - research', 'line-out');
+      printLine('  - test-suite', 'line-out');
+      break;
+
+    case '/agents':
+      printLine('Simulated agents:', 'line-info');
+      printLine('  - explorer   (idle)', 'line-out');
+      printLine('  - reviewer   (idle)', 'line-out');
+      printLine('  - formatter  (idle)', 'line-out');
+      break;
+
+    case '/exit':
+      exitClaudeMode();
+      break;
+
+    default:
+      printLine('Unknown command: ' + name + ' (try /help)', 'line-error');
+  }
+}
+
+function initClaudeMd() {
+  const abs = state.cwd;
+  const { parent, name } = getParent(abs + '/CLAUDE.md');
+  const dir = getNode(abs);
+  if (!dir || dir.type !== 'dir') return printLine('Cannot create CLAUDE.md here.', 'line-error');
+  if (dir.children['CLAUDE.md']) {
+    return printLine('CLAUDE.md already exists in this directory.', 'line-warn');
+  }
+  dir.children['CLAUDE.md'] = {
+    type: 'file',
+    content:
+      '# CLAUDE.md\n' +
+      '\n' +
+      'This is a learning workspace created by the simulator.\n' +
+      '\n' +
+      '## Project Notes\n' +
+      '- Practice shell commands here.\n' +
+      '- Use Claude Code slash commands to explore the simulator.\n' +
+      '- Nothing is sent to a real server.\n'
+  };
+  printLine('✓ Created CLAUDE.md in ' + displayPath(abs), 'line-success');
+}
+
+function showMemory() {
+  const dir = getNode(state.cwd);
+  if (!dir || dir.type !== 'dir' || !dir.children['CLAUDE.md']) {
+    return printLine('No CLAUDE.md found in current directory. Run /init first.', 'line-warn');
+  }
+  printLine(dir.children['CLAUDE.md'].content, 'line-out');
+}
+
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+/* ============================================================
+   7. TERMINAL RENDERING
+   ============================================================ */
+const terminalEl = document.getElementById('terminal');
+const outputEl = document.getElementById('output');
+const inputEl = document.getElementById('cmdInput');
+const promptEl = document.getElementById('prompt');
+
+// Safely print a line using textContent (no innerHTML for content).
+function printLine(text, cls) {
+  const div = document.createElement('div');
+  div.className = cls || 'line-out';
+  div.textContent = (text === undefined || text === null) ? '' : String(text);
+  outputEl.appendChild(div);
+  scrollToBottom();
+}
+
+function scrollToBottom() {
+  terminalEl.scrollTop = terminalEl.scrollHeight;
+}
+
+function updatePrompt() {
+  if (state.mode === 'claude') {
+    promptEl.textContent = '❯ ';
+    promptEl.className = 'line-prompt-claude';
+    inputEl.style.caretColor = 'var(--purple)';
+  } else {
+    promptEl.textContent = 'student@academy:' + displayPath(state.cwd) + '$ ';
+    promptEl.className = 'line-prompt-shell';
+    inputEl.style.caretColor = 'var(--green)';
+  }
+}
+
+// Echo the command the user typed as a prompt line in the output.
+function echoCommand(raw) {
+  const span = document.createElement('div');
+  const p = document.createElement('span');
+  p.className = state.mode === 'claude' ? 'line-prompt-claude' : 'line-prompt-shell';
+  p.textContent = state.mode === 'claude' ? '❯ ' : ('student@academy:' + displayPath(state.cwd) + '$ ');
+  const c = document.createElement('span');
+  c.className = 'line-out';
+  c.textContent = raw;
+  span.appendChild(p);
+  span.appendChild(c);
+  outputEl.appendChild(span);
+}
+
+/* ============================================================
+   8. FILE TREE RENDERING
+   ============================================================ */
+const fileTreeEl = document.getElementById('fileTree');
+const filePreviewEl = document.getElementById('filePreview');
+
+function renderFileTree() {
+  fileTreeEl.innerHTML = '';
+  const root = getNode('/');
+  const home = root.children.home.children.student;
+  // Show from / so users see the whole structure, highlight cwd.
+  const rootNode = document.createElement('div');
+  rootNode.className = 'tree-node tree-dir';
+  rootNode.appendChild(makeNodeLabel('/', true, '/'));
+  fileTreeEl.appendChild(rootNode);
+  const childWrap = document.createElement('div');
+  childWrap.className = 'tree-children';
+  buildTreeChildren(home, state.cwd, childWrap, HOME);
+  fileTreeEl.appendChild(childWrap);
+}
+
+function makeNodeLabel(name, isDir, path) {
+  const icon = document.createElement('span');
+  icon.className = 'icon';
+  icon.textContent = isDir ? '📁' : '📄';
+  const label = document.createElement('span');
+  label.textContent = name;
+  const wrap = document.createElement('span');
+  wrap.appendChild(icon);
+  wrap.appendChild(document.createTextNode(' '));
+  wrap.appendChild(label);
+  return wrap;
+}
+
+function buildTreeChildren(dirNode, cwd, container, basePath) {
+  const names = Object.keys(dirNode.children).sort();
+  for (const name of names) {
+    const child = dirNode.children[name];
+    const isDir = child.type === 'dir';
+    const path = basePath + '/' + name;
+    const div = document.createElement('div');
+    div.className = 'tree-node ' + (isDir ? 'tree-dir' : 'tree-file');
+    if (path === cwd) div.classList.add('active');
+    div.appendChild(makeNodeLabel(name, isDir, path));
+    div.addEventListener('click', function () {
+      if (isDir) {
+        state.cwd = path;
+        updatePrompt();
+        renderFileTree();
+        updateStatusBar();
+      } else {
+        showPreview(path);
+      }
+    });
+    container.appendChild(div);
+    if (isDir) {
+      const sub = document.createElement('div');
+      sub.className = 'tree-children';
+      buildTreeChildren(child, cwd, sub, path);
+      container.appendChild(sub);
+    }
+  }
+}
+
+function showPreview(path) {
+  const node = getNode(path);
+  filePreviewEl.innerHTML = '';
+  if (!node || node.type !== 'file') {
+    const ph = document.createElement('span');
+    ph.className = 'ph';
+    ph.textContent = 'Not a file.';
+    filePreviewEl.appendChild(ph);
+    return;
+  }
+  const title = document.createElement('div');
+  title.style.color = 'var(--blue)';
+  title.textContent = path.split('/').filter(Boolean).pop();
+  filePreviewEl.appendChild(title);
+  const content = document.createElement('div');
+  content.textContent = node.content === '' ? '(empty file)' : node.content;
+  filePreviewEl.appendChild(content);
+}
+
+/* ============================================================
+   STATUS BAR
+   ============================================================ */
+function updateStatusBar() {
+  const stMode = document.getElementById('st-mode');
+  const stModel = document.getElementById('st-model');
+  const stFast = document.getElementById('st-fast');
+  const stPath = document.getElementById('st-path');
+  if (state.mode === 'claude') {
+    stMode.innerHTML = '';
+    stMode.className = 'item mode-claude';
+    stMode.appendChild(document.createTextNode('Mode: '));
+    const b = document.createElement('b'); b.textContent = 'Claude'; stMode.appendChild(b);
+  } else {
+    stMode.innerHTML = '';
+    stMode.className = 'item mode-shell';
+    stMode.appendChild(document.createTextNode('Mode: '));
+    const b = document.createElement('b'); b.textContent = 'Shell'; stMode.appendChild(b);
+  }
+  stModel.innerHTML = '';
+  stModel.appendChild(document.createTextNode('Model: '));
+  const b1 = document.createElement('b'); b1.textContent = cap(state.model); stModel.appendChild(b1);
+  stFast.innerHTML = '';
+  stFast.appendChild(document.createTextNode('Fast mode: '));
+  const b2 = document.createElement('b'); b2.textContent = state.fastMode ? 'on' : 'off'; stFast.appendChild(b2);
+  stPath.innerHTML = '';
+  stPath.appendChild(document.createTextNode('Path: '));
+  const b3 = document.createElement('b'); b3.textContent = displayPath(state.cwd); stPath.appendChild(b3);
+}
+
+// Refresh everything UI-related after a command.
+function refreshUI() {
+  updatePrompt();
+  updateStatusBar();
+  renderFileTree();
+}
+
+/* ============================================================
+   9. HISTORY AND AUTOCOMPLETE
+   ============================================================ */
+function completeInput() {
+  const val = inputEl.value;
+  const endsWithSpace = /\s$/.test(val);
+  const tokens = tokenize(val);
+  let prefix;
+  if (endsWithSpace) {
+    prefix = '';
+  } else {
+    prefix = tokens.length ? tokens[tokens.length - 1] : '';
+  }
+
+  let candidates = [];
+
+  if (state.mode === 'claude') {
+    if (val.startsWith('/') && !endsWithSpace) {
+      candidates = SLASH_COMMANDS.filter(c => c.startsWith(prefix));
+    } else {
+      candidates = fileCandidates(prefix);
+    }
+  } else {
+    if (tokens.length <= 1 && !endsWithSpace) {
+      candidates = SHELL_COMMANDS.filter(c => c.startsWith(prefix));
+    } else {
+      candidates = fileCandidates(prefix);
+    }
+  }
+
+  if (candidates.length === 0) return;
+  if (candidates.length === 1) {
+    replaceLastToken(val, prefix, candidates[0], endsWithSpace);
+  } else {
+    // Show possible completions
+    printLine(candidates.join('   '), 'line-muted');
+    // Common prefix completion
+    const common = commonPrefix(candidates);
+    if (common.length > prefix.length) {
+      replaceLastToken(val, prefix, common, endsWithSpace);
+    }
+    scrollToBottom();
+  }
+}
+
+function fileCandidates(prefix) {
+  let dirPart = '';
+  let namePrefix = prefix;
+  if (prefix.includes('/')) {
+    const idx = prefix.lastIndexOf('/');
+    dirPart = prefix.slice(0, idx + 1);
+    namePrefix = prefix.slice(idx + 1);
+  }
+  const dirPath = normalizePath(dirPart || '.', state.cwd);
+  const dirNode = getNode(dirPath);
+  if (!dirNode || dirNode.type !== 'dir') return [];
+  const names = Object.keys(dirNode.children).filter(n => n.startsWith(namePrefix));
+  return names.map(n => dirPart + n);
+}
+
+function replaceLastToken(val, prefix, replacement, endsWithSpace) {
+  let newValue;
+  if (endsWithSpace) {
+    newValue = val + replacement;
+  } else {
+    const idx = val.lastIndexOf(prefix);
+    newValue = val.slice(0, idx) + replacement;
+  }
+  inputEl.value = newValue;
+}
+
+function commonPrefix(arr) {
+  if (arr.length === 0) return '';
+  let prefix = arr[0];
+  for (let i = 1; i < arr.length; i++) {
+    while (arr[i].indexOf(prefix) !== 0) {
+      prefix = prefix.slice(0, -1);
+      if (prefix === '') return '';
+    }
+  }
+  return prefix;
+}
+
+/* ============================================================
+   INPUT HANDLING
+   ============================================================ */
+function executeCommand(raw) {
+  echoCommand(raw);
+  if (raw.trim() !== '') {
+    state.history.push(raw);
+    historyNavIndex = null;
+  }
+  if (state.mode === 'claude') {
+    runClaudeInput(raw);
+  } else {
+    runShellCommand(raw);
+  }
+  refreshUI();
+  saveState();
+  scrollToBottom();
+}
+
+inputEl.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const raw = inputEl.value;
+    inputEl.value = '';
+    executeCommand(raw);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (state.history.length === 0) return;
+    if (historyNavIndex === null) historyNavIndex = state.history.length - 1;
+    else if (historyNavIndex > 0) historyNavIndex--;
+    inputEl.value = state.history[historyNavIndex] || '';
+    moveCaretToEnd();
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (historyNavIndex === null) return;
+    if (historyNavIndex < state.history.length - 1) {
+      historyNavIndex++;
+      inputEl.value = state.history[historyNavIndex];
+    } else {
+      historyNavIndex = null;
+      inputEl.value = '';
+    }
+    moveCaretToEnd();
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    completeInput();
+  } else if (e.ctrlKey && (e.key === 'l' || e.key === 'L')) {
+    e.preventDefault();
+    document.getElementById('output').innerHTML = '';
+  } else if (e.ctrlKey && (e.key === 'c' || e.key === 'C')) {
+    e.preventDefault();
+    printLine('^C', 'line-muted');
+    inputEl.value = '';
+    historyNavIndex = null;
+  }
+});
+
+function moveCaretToEnd() {
+  const v = inputEl.value;
+  inputEl.value = '';
+  inputEl.value = v;
+}
+
+// Click anywhere on terminal focuses the input.
+terminalEl.addEventListener('click', function (e) {
+  if (window.getSelection().toString() === '') {
+    inputEl.focus();
+  }
+});
+
+/* ============================================================
+   10. PERSISTENCE
+   ============================================================ */
+function saveState() {
+  try {
+    const data = {
+      fs: state.fs,
+      cwd: state.cwd,
+      mode: state.mode,
+      history: state.history,
+      model: state.model,
+      fastMode: state.fastMode,
+      contextTokens: state.contextTokens,
+      sessionActive: state.sessionActive
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (err) {
+    // localStorage may be unavailable (e.g. some iframe sandboxes); ignore.
+  }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (data && data.fs) {
+      state.fs = data.fs;
+      state.cwd = data.cwd || HOME;
+      state.mode = data.mode || 'shell';
+      state.history = data.history || [];
+      state.model = data.model || 'opus';
+      state.fastMode = !!data.fastMode;
+      state.contextTokens = data.contextTokens || 12450;
+      state.sessionActive = data.sessionActive !== false;
+      return true;
+    }
+  } catch (err) {
+    // corrupted data; ignore and start fresh
+  }
+  return false;
+}
+
+function doReset() {
+  state.fs = buildInitialFS();
+  state.cwd = HOME;
+  state.mode = 'shell';
+  state.history = [];
+  state.model = 'opus';
+  state.fastMode = false;
+  state.contextTokens = 12450;
+  state.sessionActive = true;
+  historyNavIndex = null;
+  document.getElementById('output').innerHTML = '';
+  saveState();
+  refreshUI();
+}
+
+document.getElementById('resetBtn').addEventListener('click', function () {
+  if (window.confirm('Reset the virtual environment to its initial state? This cannot be undone.')) {
+    doReset();
+    printLine('Environment reset to initial state.', 'line-success');
+    scrollToBottom();
+  }
+});
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+function boot() {
+  const restored = loadState();
+  if (!restored) {
+    // First run: print a welcome banner.
+    printLine('Terminal Learning Simulator', 'line-info');
+    printLine('Type "help" to see shell commands, or "claude" to enter the Claude Code simulator.', 'line-muted');
+    printLine('', 'line-out');
+  } else {
+    printLine('Session restored.', 'line-muted');
+    if (state.mode === 'claude') {
+      printLine('(Claude Code simulator mode restored. Type /exit to return to shell.)', 'line-prompt-claude');
+    }
+    printLine('', 'line-out');
+  }
+  refreshUI();
+  inputEl.focus();
+  scrollToBottom();
+}
+
+boot();
 </script>
 </body>
 </html>
