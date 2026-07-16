@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Terminal Simulator — /model opus</title>
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --term-bg: #000000;
+    --green: #2ec27e;
+    --prompt: #2ec27e;
+    --orange: #e8a33d;
+    --red: #ff5f56;
+    --yellow: #ffbd2e;
+    --green-dot: #27c93f;
+    --text: #d4d4d4;
+    --muted: #8a8a8a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    font-family: "SF Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
+    font-size: 14px;
+  }
+
+  .terminal-wrapper {
+    width: 100%;
+    max-width: 900px;
+    margin: 24px auto;
+    padding: 0 12px;
+  }
+
+  .terminal {
+    width: 100%;
+    height: 400px;
+    background: var(--term-bg);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #1a1a1a;
+  }
+
+  .terminal.completed {
+    border: 1px solid var(--green);
+    box-shadow: 0 0 0 1px var(--green), 0 10px 40px rgba(46, 194, 126, 0.25);
+  }
+
+  .terminal-header {
+    background: #1c1c1c;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+    border-bottom: 1px solid #000;
+  }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .dot.red { background: var(--red); }
+  .dot.yellow { background: var(--yellow); }
+  .dot.green { background: var(--green-dot); }
+
+  .terminal-title {
+    color: var(--muted);
+    font-size: 12px;
+    margin-left: 8px;
+    user-select: none;
+  }
+
+  .terminal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    color: var(--text);
+    line-height: 1.5;
+    cursor: text;
+  }
+
+  .terminal-body::-webkit-scrollbar { width: 8px; }
+  .terminal-body::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+
+  .line { white-space: pre-wrap; word-break: break-word; }
+
+  .prompt-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .prompt {
+    color: var(--prompt);
+    flex-shrink: 0;
+    user-select: none;
+  }
+
+  .input-line {
+    flex: 1;
+    border: 1px solid var(--orange);
+    border-radius: 4px;
+    padding: 2px 6px;
+    background: #0a0a0a;
+    color: var(--text);
+    font-family: inherit;
+    font-size: inherit;
+    outline: none;
+    caret-color: var(--green);
+  }
+
+  .terminal.completed .input-line {
+    border-color: var(--green);
+  }
+
+  .cmd-echo { color: var(--text); }
+  .success { color: var(--green); }
+  .error { color: var(--red); }
+  .info { color: var(--orange); }
+  .muted { color: var(--muted); }
+  .done-msg {
+    color: var(--green);
+    font-weight: bold;
+    margin-top: 6px;
+  }
+
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <div class="terminal-wrapper">
+    <div class="terminal" id="terminal">
+      <div class="terminal-header">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+        <span class="terminal-title">user@terminal — bash</span>
+      </div>
+      <div class="terminal-body" id="output"></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var output = document.getElementById("output");
+  var terminal = document.getElementById("terminal");
+
+  var PROMPT = "user@terminal:~$";
+  var history = [];
+  var historyIndex = -1;
+  var completed = false;
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function appendLine(text, className) {
+    var div = document.createElement("div");
+    div.className = "line" + (className ? " " + className : "");
+    div.textContent = text;
+    output.appendChild(div);
+    return div;
+  }
+
+  function scrollToBottom() {
+    output.scrollTop = output.scrollHeight;
+  }
+
+  function createInputLine() {
+    var wrap = document.createElement("div");
+    wrap.className = "line prompt-line";
+
+    var promptSpan = document.createElement("span");
+    promptSpan.className = "prompt";
+    promptSpan.textContent = PROMPT;
+
+    var input = document.createElement("input");
+    input.type = "text";
+    input.className = "input-line";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("aria-label", "Командная строка терминала");
+
+    wrap.appendChild(promptSpan);
+    wrap.appendChild(input);
+    output.appendChild(wrap);
+    input.focus();
+    scrollToBottom();
+    return input;
+  }
+
+  function showNewPrompt() {
+    return createInputLine();
+  }
+
+  var currentInput = null;
+
+  function handleCommand(raw, inputEl) {
+    var cmd = raw.trim();
+
+    var echo = document.createElement("div");
+    echo.className = "line cmd-echo";
+    var p = document.createElement("span");
+    p.className = "prompt";
+    p.textContent = PROMPT + " ";
+    echo.appendChild(p);
+    echo.appendChild(document.createTextNode(raw));
+    output.replaceChild(echo, inputEl.parentNode);
+
+    if (cmd.length > 0) {
+      history.push(cmd);
+    }
+    historyIndex = history.length;
+
+    if (cmd === "/model opus") {
+      appendLine("✓ Now using Opus 4.8 (claude-opus-4-8) — the most capable model.", "success");
+      finishLesson();
+      return;
+    }
+
+    switch (cmd) {
+      case "help":
+        appendLine("Доступные команды:", "muted");
+        appendLine("  /model opus   — переключить модель на Opus 4.8", "info");
+        appendLine("  /fast         — включить Fast mode", "info");
+        appendLine("  /workflows    — открыть Workflows", "info");
+        appendLine("  clear         — очистить историю терминала", "info");
+        appendLine("  help          — показать этот список", "info");
+        break;
+      case "clear":
+        output.innerHTML = "";
+        break;
+      case "/fast":
+        appendLine("⚡ Fast mode enabled — responses are now optimized for speed.", "info");
+        break;
+      case "/workflows":
+        appendLine("🔧 Workflows opened. Manage and run your automated workflows here.", "info");
+        break;
+      case "":
+        break;
+      default:
+        appendLine("Command not found. Try: /model opus", "error");
+    }
+
+    if (!completed) {
+      currentInput = showNewPrompt();
+    }
+  }
+
+  function finishLesson() {
+    completed = true;
+    var msg = appendLine("Задание выполнено!", "done-msg");
+    terminal.classList.add("completed");
+
+    if (typeof completeLessonStep === "function") {
+      completeLessonStep();
+    }
+
+    try {
+      window.parent.postMessage(
+        {
+          type: "lesson-completed",
+          command: "/model opus"
+        },
+        "*"
+      );
+    } catch (e) { /* ignore */ }
+  }
+
+  function setupInputEvents(inputEl) {
+    inputEl.addEventListener("keydown", function (e) {
+      if (completed) {
+        e.preventDefault();
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        var value = inputEl.value;
+        handleCommand(value, inputEl);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (history.length > 0) {
+          historyIndex = Math.max(0, historyIndex - 1);
+          inputEl.value = history[historyIndex] || "";
+          moveCaretToEnd(inputEl);
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (history.length > 0) {
+          historyIndex = Math.min(history.length, historyIndex + 1);
+          inputEl.value = history[historyIndex] || "";
+          moveCaretToEnd(inputEl);
+        }
+      }
+    });
+  }
+
+  function moveCaretToEnd(el) {
+    var len = el.value.length;
+    requestAnimationFrame(function () {
+      el.setSelectionRange(len, len);
+    });
+  }
+
+  terminal.addEventListener("click", function () {
+    if (currentInput && !completed) {
+      currentInput.focus();
+    }
+  });
+
+  function init() {
+    appendLine("Введите команду /model opus", "muted");
+    currentInput = showNewPrompt();
+    setupInputEvents(currentInput);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
